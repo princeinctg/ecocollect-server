@@ -69,29 +69,42 @@ aiRouter.post("/chat", asyncHandler(async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey)
     throw new HttpError(503, "Sorry, the AI assistant is temporarily unavailable. Please try again later.");
-  const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+  // gemini-2.0-flash was shut down (404). Default to a current model and,
+  // if the configured model is unavailable (404), fall back to other
+  // current models so a stale GEMINI_MODEL env cannot break the chatbot.
+  const models = [...new Set([
+    process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-2.5-flash-lite",
+  ])];
 
-  let response: globalThis.Response;
-  try {
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-          contents: body.messages.map((m) => ({
-            role: m.role === "user" ? "user" : "model",
-            parts: [{ text: m.content }],
-          })),
-        }),
-      }
-    );
-  } catch {
-    throw new HttpError(502, "AI service is unreachable right now. Please try again.");
+  let response: globalThis.Response | null = null;
+  for (const model of models) {
+    try {
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+            contents: body.messages.map((m) => ({
+              role: m.role === "user" ? "user" : "model",
+              parts: [{ text: m.content }],
+            })),
+          }),
+        }
+      );
+    } catch {
+      throw new HttpError(502, "AI service is unreachable right now. Please try again.");
+    }
+    if (response.ok) break;
+    console.error(`Gemini model ${model} returned ${response.status}`);
+    if (response.status !== 404) break;
   }
-  if (!response.ok)
-    throw new HttpError(502, `AI service error (${response.status}). Please try again later.`);
+  if (!response || !response.ok)
+    throw new HttpError(502, `AI service error (${response?.status ?? "unknown"}). Please try again later.`);
 
   const data: any = await response.json().catch(() => null);
   const reply = data?.candidates?.[0]?.content?.parts

@@ -360,7 +360,7 @@ describe("AI & upload", () => {
     const r = await request(app).post("/api/ai/chat")
       .send({ messages: [{ role: "user", content: "How is plastic recycled?" }] });
     expect(r.status).toBe(503);
-    expect(r.body.message).toMatch(/GEMINI_API_KEY/);
+    expect(r.body.message).toMatch(/temporarily unavailable/);
   });
 
   it("upload validates type and passes through without image host", async () => {

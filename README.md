@@ -46,7 +46,7 @@ See `.env.example`. Required: `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`
 (CORS origins, comma-separated; also Stripe redirect base).
 Optional: `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
 `STRIPE_CURRENCY` (default `bdt`), `GEMINI_API_KEY`, `GEMINI_MODEL`
-(default `gemini-2.0-flash`), `IMGBB_API_KEY`,
+(default `gemini-3.5-flash-lite`), `IMGBB_API_KEY`,
 `CLOUDINARY_CLOUD_NAME` + `CLOUDINARY_UPLOAD_PRESET`, `PORT` (default 5000).
 
 Payments: Stripe Checkout session is created by the backend; only the
