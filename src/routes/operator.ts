@@ -105,6 +105,7 @@ const collectSchema = z.object({
   items: z.array(z.object({
     itemId: z.string().optional(),
     category: z.string().optional(),
+    categoryId: z.string().optional(),
     actualKg: z.number().positive("Actual weight must be greater than 0"),
   })).min(1),
   collectionNotes: z.string().optional().default(""),
@@ -120,7 +121,7 @@ router.post("/requests/:id/collect", asyncHandler(async (req, res) => {
   for (const item of request.items) {
     const entry = body.items.find(
       (i) => (i.itemId && i.itemId === String(item._id)) ||
-             (i.category && i.category === String(item.category))
+             ((i.category || i.categoryId) && (i.category || i.categoryId) === String(item.category))
     );
     if (!entry) throw new HttpError(400, `Actual weight is required for ${item.nameSnapshot}`);
     item.actualKg = entry.actualKg;
@@ -158,6 +159,7 @@ const recyclingSchema = z.object({
   items: z.array(z.object({
     itemId: z.string().optional(),
     category: z.string().optional(),
+    categoryId: z.string().optional(),
     recyclableKg: z.number().min(0),
     nonRecyclableKg: z.number().min(0),
     recyclingCenter: z.string().optional().nullable(),
@@ -176,7 +178,7 @@ router.post("/requests/:id/recycling", asyncHandler(async (req, res) => {
   for (const entry of body.items) {
     const item = request.items.find(
       (i: any) => (entry.itemId && entry.itemId === String(i._id)) ||
-                  (entry.category && entry.category === String(i.category))
+                  ((entry.category || entry.categoryId) && (entry.category || entry.categoryId) === String(i.category))
     );
     if (!item) throw new HttpError(400, "Recycling entry does not match any item in this request");
     if (item.actualKg == null) throw new HttpError(400, `No actual weight recorded for ${item.nameSnapshot}`);
