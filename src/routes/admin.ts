@@ -166,6 +166,7 @@ const operatorSchema = z.object({
   name: z.string().trim().min(2),
   email: z.string().trim().toLowerCase().email(),
   phone: z.string().trim().min(5),
+  image: z.string().optional(),
   password: z.string().min(6).optional(),
   tempPassword: z.string().min(6).optional(),
 }).refine((b) => b.password || b.tempPassword, { message: "Temporary password is required" });
@@ -200,7 +201,7 @@ router.post("/operators", asyncHandler(async (req, res) => {
   if (await User.findOne({ email: body.email }))
     throw new HttpError(409, "An account with this email already exists");
   const user = await User.create({
-    name: body.name, email: body.email, phone: body.phone, role: "operator",
+    name: body.name, email: body.email, phone: body.phone, role: "operator", image: body.image || "",
     passwordHash: await bcrypt.hash((body.password || body.tempPassword)!, 10),
   });
   return ok(res, publicUser(user), 201);
