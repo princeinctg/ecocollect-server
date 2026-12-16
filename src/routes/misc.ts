@@ -68,7 +68,7 @@ aiRouter.post("/chat", asyncHandler(async (req, res) => {
   const body = chatSchema.parse(req.body);
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey)
-    throw new HttpError(503, "AI assistant is not configured. Set GEMINI_API_KEY on the server.");
+    throw new HttpError(503, "Sorry, the AI assistant is temporarily unavailable. Please try again later.");
   const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
 
   let response: globalThis.Response;

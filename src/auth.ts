@@ -51,8 +51,24 @@ export async function signLocalToken(user: IUser): Promise<string> {
 
 async function resolveBetterAuthUser(payload: any): Promise<IUser | null> {
   const sub = payload.sub ? String(payload.sub) : "";
-  const email = payload.email ? String(payload.email).toLowerCase() : "";
+  let email = payload.email ? String(payload.email).toLowerCase() : "";
+  let name = payload.name || "";
+  let phone = payload.phone || "";
   if (!sub && !email) return null;
+  if (!email && sub && mongoose.connection.db) {
+    // Older JWTs carry no email claim: resolve it from Better Auth's
+    // own `user` collection in the same database.
+    try {
+      const baUser: any = await mongoose.connection.db
+        .collection("user")
+        .findOne({ _id: new mongoose.Types.ObjectId(sub) } as any);
+      if (baUser?.email) {
+        email = String(baUser.email).toLowerCase();
+        name = name || baUser.name || "";
+        phone = phone || baUser.phone || "";
+      }
+    } catch { /* fall through to null below */ }
+  }
 
   let user: IUser | null = null;
   if (sub) user = await User.findOne({ authSubject: sub });
@@ -63,9 +79,9 @@ async function resolveBetterAuthUser(payload: any): Promise<IUser | null> {
     // First authed call: sync as Customer only. Role claims are ignored.
     if (!email) return null;
     user = await User.create({
-      name: payload.name || email.split("@")[0],
+      name: name || email.split("@")[0],
       email,
-      phone: payload.phone || "",
+      phone: phone || "",
       image: payload.picture || payload.image || "",
       role: "customer",
       authSubject: sub || undefined,
