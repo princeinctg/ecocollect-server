@@ -24,19 +24,23 @@ declare global {
 }
 
 const jwtSecret = () => process.env.JWT_SECRET || "dev-secret-change-me";
-const betterAuthUrl = () => (process.env.BETTER_AUTH_URL || "").replace(/\/$/, "");
+const betterAuthUrls = () =>
+  (process.env.BETTER_AUTH_URL || "")
+    .split(",")
+    .map((u) => u.trim().replace(/\/$/, ""))
+    .filter(Boolean);
 
-let jwksCache: { url: string; jwks: Promise<any> } | null = null;
+const jwksCache = new Map<string, Promise<any>>();
 function getJwks(url: string): Promise<any> {
-  if (!jwksCache || jwksCache.url !== url) {
-    jwksCache = {
+  if (!jwksCache.has(url)) {
+    jwksCache.set(
       url,
-      jwks: import("jose").then(({ createRemoteJWKSet }) =>
+      import("jose").then(({ createRemoteJWKSet }) =>
         createRemoteJWKSet(new URL(`${url}/api/auth/jwks`))
-      ),
-    };
+      )
+    );
   }
-  return jwksCache.jwks;
+  return jwksCache.get(url)!;
 }
 
 export async function signLocalToken(user: IUser): Promise<string> {
@@ -111,15 +115,18 @@ export async function authenticateToken(token: string): Promise<IUser | null> {
     } catch { return null; }
   }
 
-  const url = betterAuthUrl();
-  if (!url) return null;
-  try {
-    const { payload } = await jwtVerify(token, await getJwks(url), {
-      issuer: url,
-      audience: url,
-    });
-    return await resolveBetterAuthUser(payload);
-  } catch { return null; }
+  // Frontend may run on more than one origin (Vercel + Render), each
+  // issuing Better Auth JWTs with its own issuer. Accept any configured.
+  for (const url of betterAuthUrls()) {
+    try {
+      const { payload } = await jwtVerify(token, await getJwks(url), {
+        issuer: url,
+        audience: url,
+      });
+      return await resolveBetterAuthUser(payload);
+    } catch { /* try next issuer */ }
+  }
+  return null;
 }
 
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
